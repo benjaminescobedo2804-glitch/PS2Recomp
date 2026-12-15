@@ -33,10 +33,12 @@ jobs:
           sed -i 's|PLATFORM=PLATFORM_VITA -j|PLATFORM=PLATFORM_VITA CC="arm-vita-eabi-gcc -include /tmp/vita_fix.h" -j|' vita/setup.sh
           ./vita/setup.sh
 
-      - name: Parche ARMv7 (NEON de 64 bits no existe en Vita)
+      - name: Parches Vita (ARMv7 y log a archivo)
         run: |
           sed -i '/uint32_t lerpTexels(/,/^#endif/ s/^#if defined(__ARM_NEON)$/#if defined(__ARM_NEON) \&\& defined(__aarch64__)/' ps2xRuntime/src/lib/gs/gs_cpu_backend.cpp
+          sed -i 's|^    setupTerminateLogger();$|    setupTerminateLogger();\n#if defined(PLATFORM_VITA)\n    if (FILE *t = std::fopen("ux0:data/ps2x/log.txt", "w")) std::fclose(t);\n    std::freopen("ux0:data/ps2x/log.txt", "a", stdout);\n    std::freopen("ux0:data/ps2x/log.txt", "a", stderr);\n    std::setvbuf(stdout, nullptr, _IONBF, 0);\n    std::setvbuf(stderr, nullptr, _IONBF, 0);\n#endif|; s|^#include <cstdlib>$|#include <cstdlib>\n#include <cstdio>|' ps2xRuntime/src/main.cpp
           grep -n "aarch64__" ps2xRuntime/src/lib/gs/gs_cpu_backend.cpp
+          grep -n "log.txt" ps2xRuntime/src/main.cpp
 
       - name: FFmpeg para Vita (solo si se activa)
         if: ${{ inputs.ffmpeg == 'ON' }}
@@ -60,7 +62,7 @@ jobs:
         run: cmake --build outvita -j"$(nproc)" -- -k 0
 
       - name: Listar resultado
-        run: find outvita -name '*.vpk' -o -name 'eboot.bin' | xargs ls -la
+        run: find outvita -name '*.vpk' -o -name 'eboot.bin' -o -name 'ps2EntryRunner' | xargs ls -la
 
       - name: Subir .vpk
         uses: actions/upload-artifact@v4
@@ -69,4 +71,5 @@ jobs:
           path: |
             outvita/**/*.vpk
             outvita/**/eboot.bin
+            outvita/**/ps2EntryRunner
           if-no-files-found: error
