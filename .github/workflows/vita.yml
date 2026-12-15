@@ -31,8 +31,12 @@ jobs:
           int sceClibVprintf(const char *, va_list);
           EOF
           sed -i 's|PLATFORM=PLATFORM_VITA -j|PLATFORM=PLATFORM_VITA CC="arm-vita-eabi-gcc -include /tmp/vita_fix.h" -j|' vita/setup.sh
-          grep -n "PLATFORM_VITA" vita/setup.sh
           ./vita/setup.sh
+
+      - name: Parche ARMv7 (NEON de 64 bits no existe en Vita)
+        run: |
+          sed -i '/uint32_t lerpTexels(/,/^#endif/ s/^#if defined(__ARM_NEON)$/#if defined(__ARM_NEON) \&\& defined(__aarch64__)/' ps2xRuntime/src/lib/gs/gs_cpu_backend.cpp
+          grep -n "aarch64__" ps2xRuntime/src/lib/gs/gs_cpu_backend.cpp
 
       - name: FFmpeg para Vita (solo si se activa)
         if: ${{ inputs.ffmpeg == 'ON' }}
@@ -52,8 +56,8 @@ jobs:
             -DPS2X_ENABLE_FFMPEG=${{ inputs.ffmpeg || 'OFF' }} \
             -DPS2X_DEFAULT_BOOT_ELF="ux0:data/ps2x/game.elf"
 
-      - name: Compilar
-        run: cmake --build outvita -j"$(nproc)"
+      - name: Compilar (muestra todos los errores juntos)
+        run: cmake --build outvita -j"$(nproc)" -- -k 0
 
       - name: Listar resultado
         run: find outvita -name '*.vpk' -o -name 'eboot.bin' | xargs ls -la
