@@ -25,6 +25,13 @@ jobs:
       - name: Pila GL de Vita (PVR, gl4es4vita, SDL2, raylib)
         run: |
           chmod +x vita/setup.sh vita/build.sh
+          cat > /tmp/vita_fix.h <<'EOF'
+          #include <stdarg.h>
+          int sceClibPrintf(const char *, ...);
+          int sceClibVprintf(const char *, va_list);
+          EOF
+          sed -i 's|PLATFORM=PLATFORM_VITA -j|PLATFORM=PLATFORM_VITA CC="arm-vita-eabi-gcc -include /tmp/vita_fix.h" -j|' vita/setup.sh
+          grep -n "PLATFORM_VITA" vita/setup.sh
           ./vita/setup.sh
 
       - name: FFmpeg para Vita (solo si se activa)
