@@ -1,0 +1,61 @@
+name: Vita build (runtime test)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ffmpeg:
+        description: "Activar FFmpeg (videos). Dejar en OFF para el primer intento."
+        default: "OFF"
+        type: choice
+        options: ["OFF", "ON"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:latest
+    steps:
+      - name: Herramientas base
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            curl unzip cmake ninja-build git pkg-config ca-certificates make
+
+      - uses: actions/checkout@v4
+
+      - name: Pila GL de Vita (PVR, gl4es4vita, SDL2, raylib)
+        run: |
+          chmod +x vita/setup.sh vita/build.sh
+          ./vita/setup.sh
+
+      - name: FFmpeg para Vita (solo si se activa)
+        if: ${{ inputs.ffmpeg == 'ON' }}
+        run: |
+          vdpm ffmpeg
+
+      - name: Configurar
+        run: |
+          cmake -S . -B outvita -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPS2X_BUILD_RECOMP=OFF \
+            -DPS2X_BUILD_ANALYZER=OFF \
+            -DPS2X_BUILD_TEST=OFF \
+            -DPS2X_BUILD_STUDIO=OFF \
+            -DPS2X_ENABLE_SCCACHE=OFF \
+            -DPS2X_ENABLE_FFMPEG=${{ inputs.ffmpeg || 'OFF' }} \
+            -DPS2X_DEFAULT_BOOT_ELF="ux0:data/ps2x/game.elf"
+
+      - name: Compilar
+        run: cmake --build outvita -j"$(nproc)"
+
+      - name: Listar resultado
+        run: find outvita -name '*.vpk' -o -name 'eboot.bin' | xargs ls -la
+
+      - name: Subir .vpk
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps2x-vita-vpk
+          path: |
+            outvita/**/*.vpk
+            outvita/**/eboot.bin
+          if-no-files-found: error
